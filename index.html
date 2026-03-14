@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>夜の瞑想カレンダー</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* アニメーション定義 */
+    .fade-in { animation: fadeIn 0.5s ease-in forwards; }
+    .fade-in-slow { animation: fadeIn 1s ease-in forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .zoom-in { animation: zoomIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    @keyframes zoomIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    /* ロック解除時の光エフェクト */
+    .glow-effect {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top right, rgba(99, 102, 241, 0.1), transparent);
+      pointer-events: none;
+      animation: fadeIn 1s ease-in forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-indigo-500/30 flex flex-col items-center py-10 px-4 overflow-x-hidden">
+
+  <!-- Header -->
+  <div class="w-full max-w-md flex flex-col items-center mb-6">
+    <i data-lucide="moon" class="w-10 h-10 text-indigo-400 mb-3"></i>
+    <h1 class="text-xl font-bold tracking-widest text-white mb-2">夜の瞑想カレンダー</h1>
+    <div class="flex items-center space-x-2 bg-slate-900 px-4 py-2 rounded-full border border-slate-800 shadow-md">
+      <span class="text-xs text-slate-400">現在の称号:</span>
+      <span id="current-title" class="font-semibold text-sm text-indigo-300"></span>
+    </div>
+  </div>
+
+  <!-- Main Action Card -->
+  <div class="w-full max-w-md bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-800 flex flex-col items-center relative overflow-hidden mb-8">
+    <!-- 装飾の光 -->
+    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full h-32 bg-indigo-500/10 blur-3xl rounded-full pointer-events-none"></div>
+
+    <!-- 今日の一言エリア -->
+    <div class="w-full bg-slate-950/50 rounded-2xl p-5 mb-6 border border-slate-800 relative overflow-hidden min-h-[140px] flex flex-col justify-center">
+      
+      <!-- ロック画面 -->
+      <div id="quote-lock-screen" class="flex flex-col items-center text-center z-10 opacity-70 transition-opacity duration-300">
+        <i data-lucide="lock" class="w-6 h-6 text-slate-500 mb-2"></i>
+        <p class="text-slate-400 text-sm font-medium">瞑想完了で「今日の名言」が<br/>アンロックされます</p>
+      </div>
+
+      <!-- 名言表示画面（初期非表示） -->
+      <div id="quote-unlock-screen" class="hidden flex flex-col items-center text-center z-10">
+        <i data-lucide="quote" class="w-5 h-5 text-indigo-500/50 mb-3"></i>
+        <p id="quote-text" class="text-slate-200 text-sm md:text-base leading-relaxed font-medium mb-3"></p>
+        <span id="quote-author" class="text-xs text-indigo-300 font-semibold"></span>
+      </div>
+      
+      <!-- アンロックエフェクト用 -->
+      <div id="quote-effect" class="hidden glow-effect"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="flex w-full justify-around px-2 mb-8 z-10 border-t border-slate-800/50 pt-6">
+      <div class="flex flex-col items-center">
+        <span class="text-[10px] text-slate-500 mb-1 tracking-wider">現在の連続</span>
+        <div class="flex items-baseline space-x-1">
+          <span id="streak-count" class="text-2xl font-bold text-white">0</span>
+          <span class="text-xs text-slate-400">日</span>
+        </div>
+      </div>
+      <div class="w-px h-10 bg-slate-800"></div>
+      <div class="flex flex-col items-center">
+        <span class="text-[10px] text-slate-500 mb-1 tracking-wider">累計日数</span>
+        <div class="flex items-baseline space-x-1">
+          <span id="total-count" class="text-2xl font-bold text-white">0</span>
+          <span class="text-xs text-slate-400">日</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 瞑想ボタン -->
+    <button id="meditate-btn" class="relative group w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-500 z-10 bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer hover:scale-105 border-4 border-indigo-400 shadow-[0_0_30px_rgba(79,70,229,0.4)] hover:shadow-[0_0_50px_rgba(79,70,229,0.6)]">
+      
+      <!-- 未完了時コンテンツ -->
+      <div id="btn-uncompleted" class="flex flex-col items-center">
+        <i data-lucide="moon" class="w-10 h-10 mb-2 group-hover:animate-pulse"></i>
+        <span class="font-bold tracking-wider text-base">瞑想完了</span>
+        <span class="text-[10px] mt-1 opacity-70">タップして記録</span>
+      </div>
+
+      <!-- 完了時コンテンツ（初期非表示） -->
+      <div id="btn-completed" class="hidden flex flex-col items-center">
+        <i data-lucide="check-circle-2" class="w-10 h-10 mb-2 text-indigo-400"></i>
+        <span class="font-bold tracking-wider text-sm">本日の瞑想完了</span>
+      </div>
+    </button>
+  </div>
+
+  <!-- Calendar Section -->
+  <div class="w-full max-w-md bg-slate-900 rounded-3xl p-6 shadow-xl border border-slate-800">
+    <!-- 目標進捗ヘッダー -->
+    <div class="flex justify-between items-end mb-6 pb-6 border-b border-slate-800">
+      <div>
+        <h2 class="text-sm font-bold text-indigo-300 flex items-center mb-1">
+          <i data-lucide="star" class="w-4 h-4 mr-1"></i>
+          次の目標: <span id="next-goal-days"></span>日間
+        </h2>
+        <p id="next-goal-message" class="text-xs text-slate-400"></p>
+      </div>
+      <span id="goal-progress" class="text-indigo-400 font-bold text-lg"></span>
+    </div>
+
+    <!-- カレンダー月 -->
+    <div class="flex items-center justify-between mb-4 px-2">
+      <div class="flex items-center space-x-2">
+        <i data-lucide="calendar" class="w-5 h-5 text-slate-400"></i>
+        <h3 id="calendar-month-text" class="text-lg font-bold text-white tracking-wider"></h3>
+      </div>
+    </div>
+
+    <!-- 曜日 -->
+    <div class="grid grid-cols-7 gap-2 mb-2">
+      <div class="text-center text-[10px] font-medium py-1 text-red-400/70">日</div>
+      <div class="text-center text-[10px] font-medium py-1 text-slate-500">月</div>
+      <div class="text-center text-[10px] font-medium py-1 text-slate-500">火</div>
+      <div class="text-center text-[10px] font-medium py-1 text-slate-500">水</div>
+      <div class="text-center text-[10px] font-medium py-1 text-slate-500">木</div>
+      <div class="text-center text-[10px] font-medium py-1 text-slate-500">金</div>
+      <div class="text-center text-[10px] font-medium py-1 text-blue-400/70">土</div>
+    </div>
+
+    <!-- カレンダーグリッド -->
+    <div id="calendar-grid" class="grid grid-cols-7 gap-2">
+      <!-- JavaScriptで動的に生成 -->
+    </div>
+  </div>
+
+  <!-- Celebration Modal (初期非表示) -->
+  <div id="celebration-modal" class="hidden fixed inset-0 flex items-center justify-center z-50 p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl p-8 max-w-sm w-full shadow-2xl flex flex-col items-center text-center zoom-in">
+      <div id="modal-icon-bg" class="w-20 h-20 rounded-full bg-slate-800 flex items-center justify-center mb-6 shadow-lg">
+        <i id="modal-icon" data-lucide="star" class="w-10 h-10"></i>
+      </div>
+      <h2 id="modal-title" class="text-2xl font-bold text-white mb-2"></h2>
+      <p id="modal-subtitle" class="text-indigo-300 font-semibold mb-4"></p>
+      <p id="modal-message" class="text-slate-300 text-sm leading-relaxed mb-8"></p>
+      <button id="modal-close-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-xl transition-colors">
+        さらに続ける
+      </button>
+    </div>
+  </div>
+
+  <!-- JavaScript ロジック -->
+  <script>
+    // --- データ定義 ---
+    const GOALS = [
+      { days: 3, title: '見習い瞑想家', message: '素晴らしい！魔の「3日坊主」を見事乗り越えましたね！この調子でまずは1週間、心を落ち着ける時間を楽しんでいきましょう。', icon: 'star', colorClass: 'text-yellow-400' },
+      { days: 7, title: '習慣化の兆し', message: '1週間達成おめでとうございます！毎日の瞑想が少しずつ自然になってきたのではないでしょうか。心が穏やかになる感覚を大切に。', icon: 'zap', colorClass: 'text-blue-400' },
+      { days: 30, title: '精神の探求者', message: '1ヶ月間、毎日自分と向き合い続けたあなたを誇りに思います！あなたはもう立派な瞑想家です。次の大きな目標に向けて、静寂の旅を続けましょう。', icon: 'award', colorClass: 'text-purple-400' },
+      { days: 365, title: '瞑想の達人', message: '1年間の継続、見事です！！日々の積み重ねが、揺るぎない精神と深い安らぎを作り上げました。あなたは正真正銘の『瞑想の達人』です。', icon: 'trophy', colorClass: 'text-amber-500' }
+    ];
+
+    const QUOTES_POOL = [
+      "一年の計は元旦にあり|日本のことわざ", "どんなに遠い道のりも、最初の一歩から始まる。|老子", "初心忘るべからず。|世阿弥", "継続は力なり。|住岡夜晃", "明日は明日の風が吹く。|ことわざ", "笑う門には福来たる。|ことわざ", "石の上にも三年。|ことわざ", "思い立ったが吉日。|ことわざ", "為せば成る、為さねば成らぬ何事も。|上杉鷹山", "失敗は成功のもと。|ことわざ", "雨降って地固まる。|ことわざ", "情けは人のためならず。|ことわざ", "急がば回れ。|ことわざ", "虎穴に入らずんば虎子を得ず。|後漢書", "善は急げ。|ことわざ", "光陰矢の如し。|ことわざ", "時は金なり。|ベンジャミン・フランクリン", "百聞は一見に如かず。|漢書", "温故知新。|孔子", "日進月歩。|四字熟語", "千里の道も一歩から。|老子", "七転び八起き。|ことわざ", "明鏡止水。|荘子", "一期一会。|千利休", "和を以て貴しと為す。|聖徳太子", "過去から学び、今日のために生き、未来に希望をもつ。|アインシュタイン", "人生は選択の連続である。|シェイクスピア", "足るを知る者は富む。|老子", "生きるとは行動することだ。|ルソー", "真の発見の旅とは、新しい景色を探すことではない。|プルースト", "一日一生。毎日が新しい人生。|内観の言葉",
+      "冬来たりなば春遠からじ。|シェリー", "寒さに震えた者ほど太陽の暖かさを感じる。|ホイットマン", "愛とは共に同じ方向を見つめること。|サン＝テグジュペリ", "人生はすべてが奇跡である。|アインシュタイン", "自分を愛することが、一生続くロマンスの始まり。|オスカー・ワイルド", "春は必ず来る。|ことわざ", "待てば海路の日和あり。|ことわざ", "雪に耐えて梅花麗し。|西郷隆盛", "苦難は人を強くする。|セネカ", "夜明け前が一番暗い。|トーマス・フラー", "困難の中に、機会がある。|アインシュタイン", "失敗を恐れるな。|本田宗一郎", "何事も経験。|ことわざ", "忍耐は苦いがその実は甘い。|ルソー", "心の持ち方ひとつで世界は変わる。|ウィリアム・ジェームズ", "今日できることを明日に延ばすな。|ベンジャミン・フランクリン", "時間は最も賢明な相談役。|ペリクレス", "行動なきビジョンはただの夢。|日本の格言", "意志あるところに道は開ける。|リンカーン", "努力は裏切らない。|ことわざ", "自分を信じろ。|ベートーヴェン", "道は自分で切り開くもの。|ことわざ", "成功の秘訣は、目的の不変にある。|ベンジャミン・ディズレーリ", "限界は自分が決めるもの。|ブルース・リー", "静けさの中に真実がある。|禅の教え", "心に太陽を持て。|フライシュレン", "希望は人を成功に導く信仰である。|ヘレン・ケラー", "人生は短い。|セネカ", "毎日を最後の日だと思って生きよ。|スティーブ・ジョブズ",
+      "春の風が新しい命を吹き込む。|自然の教え", "変化を恐れるな。|老子", "成長は痛みを伴う。|ことわざ", "花は咲く場所を選ばない。|ことわざ", "雑草という名の植物はない。|牧野富太郎", "三寒四温。|ことわざ", "桃栗三年柿八年。|ことわざ", "一寸の虫にも五分の魂。|ことわざ", "ちりも積もれば山となる。|ことわざ", "風に向かって歩け。|ことわざ", "あなたの時間は限られている。|スティーブ・ジョブズ", "夢を見るから、人生は輝く。|モーツァルト", "美しいものは永遠の喜び。|キーツ", "すべての花は、最初は種だった。|老子", "焦らず、休まず。|ゲーテ", "準備怠りなき者にはチャンスが微笑む。|パスツール", "一歩踏み出す勇気。|ことわざ", "旅の過程にこそ価値がある。|スティーブ・ジョブズ", "前を向いて歩こう。|ことわざ", "小さな変化が大きな結果を生む。|ことわざ", "目は心の鏡。|ことわざ", "笑いは最良の薬。|ことわざ", "健康は第一の富。|エマーソン", "沈黙は金、雄弁は銀。|トーマス・カーライル", "言葉は刃物。気をつけよ。|ことわざ", "親しき中にも礼儀あり。|ことわざ", "類は友を呼ぶ。|ことわざ", "知は力なり。|フランシス・ベーコン", "無知の知。|ソクラテス", "我思う、ゆえに我あり。|デカルト", "明日死ぬかのように生きよ。|ガンジー",
+      "出会いは人生の宝。|ことわざ", "始まりは常に今日。|メアリー・ウルストンクラフト", "太陽の輝きは人間の勇気の中でかがやく。|タゴール", "自分を生かすためには、自ら何かをつかまえよ。|ナイチンゲール", "石橋を叩きすぎると勢いをつかめない。|羽生善治", "失敗したところでやめるから失敗になる。|松下幸之助", "やってみせ、言って聞かせ、させてみせ。|山本五十六", "天才とは、1％のひらめきと99％の努力である。|エジソン", "どんなに暗くても、星は輝いている。|エマーソン", "希望は、目覚めて見る夢である。|アリストテレス", "一番の近道は、遠回りすること。|本田宗一郎", "人生は自転車に乗るようなもの。進み続けよ。|アインシュタイン", "恐れは逃げると倍になる。|ことわざ", "向き不向きより、前向き。|ことわざ", "他人の意見で内なる声をかき消すな。|スティーブ・ジョブズ", "人生は遠くから見れば喜劇だ。|チャップリン", "平和は微笑みから始まる。|マザー・テレサ", "人を信じ、その百倍も自らを信じよ。|手塚治虫", "自分の運命は自分でコントロールせよ。|ジャック・ウェルチ", "人生に失敗がないと、人生を失敗する。|斎藤茂太", "過去は変えられないが、未来は変えられる。|エリック・バーン", "一番の競争相手は自分自身。|ことわざ", "高く登るなら、自分の足を使え。|ニーチェ", "何も咲かない日は、下へ下へと根を伸ばせ。|高橋尚子", "人生の目的は知識ではなく行動である。|ハクスリー", "木を植えるのに最適な時期は今である。|中国のことわざ", "一日だけ幸せでいたいなら、床屋に行け。|西洋のことわざ", "強い人が勝つとは限らない。|日本の格言", "迷ったときは、困難な道を選べ。|岡本太郎", "今日もいい日だ。|ことわざ",
+      "若葉の季節。心にも新しい風を。|自然の教え", "行動がすべてを変える。|ことわざ", "青天の霹靂。|陸游", "五月晴れのように心も晴れやかに。|ことわざ", "やってみなはれ。|鳥井信治郎", "山は高くして貴からず。|実語教", "実るほど頭を垂れる稲穂かな。|ことわざ", "水滴、石を穿つ。|ことわざ", "人生はマラソンだ。|ことわざ", "急がずに、だが休まずに。|ゲーテ", "自然のペースを採用しなさい。その秘密は忍耐です。|エマーソン", "すべては心の中にある。|ブッダ", "美しい景色は、美しい心が見つける。|ことわざ", "怒りは無謀をもって始まり、後悔で終わる。|ピタゴラス", "許すことは、最高の復讐である。|ことわざ", "感謝の心が人を育てる。|ことわざ", "足元を掘れ、そこに泉あり。|ニーチェ", "平凡なことを非凡にやり遂げよ。|アンドレ・ジッド", "自分を許す勇気を持とう。|ことわざ", "今日という日は、残りの人生の最初の日。|チャールズ・ディードリッヒ", "一つのドアが閉まると、別のドアが開く。|ヘレン・ケラー", "人生には、解決法などない。ただ前進あるのみ。|サン＝テグジュペリ", "最も変化に敏感な者が生き残る。|ダーウィン", "人間は努力する限り、迷うものだ。|ゲーテ", "生きることは、行動すること。|ルソー", "あなたの心の中に、いつも静かな場所を。|瞑想の教え", "ただ在る、という奇跡。|ティク・ナット・ハン", "過去を悔やまず、未来を憂えず、今を生きる。|ブッダ", "深呼吸は、魂のストレッチ。|ことわざ", "すべての命は繋がっている。|インディアンの教え", "ありのままで美しい。|ことわざ",
+      "雨音は心のノイズを洗い流す。|自然の教え", "上善は水のごとし。|老子", "柳に雪折れなし。|ことわざ", "流れに身を任せる勇気。|禅の教え", "止まない雨はない。|ことわざ", "逆境は人を賢くする。|ことわざ", "雲の向こうは、いつも青空。|ルイーザ・メイ・オルコット", "水は方円の器に従う。|ことわざ", "柔よく剛を制す。|老子", "雨降って地固まる。|ことわざ", "心静かに、雨の音を聴く。|瞑想の言葉", "不完璧を楽しむ。|ことわざ", "急いては事を仕損じる。|ことわざ", "急がば回れ。|ことわざ", "ゆっくり行く者は遠くへ行く。|ことわざ", "休むことも仕事のうち。|ことわざ", "心の休息が、次の飛躍を生む。|ことわざ", "他人のせいにするのをやめた時、人生が変わる。|ウェイン・ダイアー", "自分の人生の主人公になれ。|ことわざ", "今日を精一杯生きる。|ことわざ", "今、ここにある幸せに気づく。|禅の教え", "足るを知る。|ことわざ", "笑顔は万能薬。|ことわざ", "小さな親切が世界を変える。|ことわざ", "一日一善。|ことわざ", "雨の日には雨の日の過ごし方がある。|ことわざ", "水のように柔軟に生きよ。|ブルース・リー", "執着を手放す。|ブッダ", "空を流れる雲のように。|禅の教え", "すべては移り変わる。|無常の教え",
+      "夜空の星のように、あなたの心も輝いている。|自然の教え", "情熱は人を動かす。|ことわざ", "夏草や兵どもが夢の跡。|松尾芭蕉", "少年よ、大志を抱け。|クラーク博士", "千里の馬も伯楽を待つ。|韓愈", "情熱を失ってはいけない。|ことわざ", "熱意は伝染する。|ことわざ", "星に向かって手を伸ばせ。|ことわざ", "太陽のように明るく。|ことわざ", "人生は一度きり。|ことわざ", "大胆に挑戦せよ。|ことわざ", "失敗は恐れるものではない。|ことわざ", "行動する者にのみ、道は開かれる。|ことわざ", "夢は逃げない、逃げるのはいつも自分だ。|高橋歩", "あきらめない心。|ことわざ", "できると思えばできる。|バージル", "思考は現実化する。|ナポレオン・ヒル", "自分を信じる力が奇跡を起こす。|ことわざ", "無限の可能性があなたの中にある。|ことわざ", "心を燃やせ。|ことわざ", "汗水流して得たものは尊い。|ことわざ", "努力に勝る天才なし。|ことわざ", "継続は力なり。|ことわざ", "日々の積み重ねが未来を創る。|ことわざ", "今を全力で生きる。|ことわざ", "輝く星は、暗闇でこそ見える。|ことわざ", "情熱の炎を絶やさない。|ことわざ", "自分の限界を超えろ。|ことわざ", "挑戦なき人生に意味はない。|ことわざ", "夢を生きる。|ことわざ", "夜空を見上げ、心を広げる。|瞑想の言葉",
+      "強烈な光には深い影がある。|ゲーテ", "命ある限り、希望はある。|セルバンテス", "平和は私たち一人一人から始まる。|ダライ・ラマ", "生かされていることに感謝する。|ことわざ", "命は宝。|ことわざ", "一日一日を大切に。|ことわざ", "過去を赦し、現在を愛し、未来を信じる。|ことわざ", "家族の絆は永遠。|ことわざ", "ご先祖様に感謝を。|ことわざ", "故郷を愛する心。|ことわざ", "夏の暑さは心を鍛える。|ことわざ", "太陽の恵みに感謝。|ことわざ", "自然と共に生きる。|ことわざ", "地球は私たちの家。|ことわざ", "すべての命を尊ぶ。|ことわざ", "平和への祈り。|ことわざ", "愛が世界を救う。|ことわざ", "思いやりの心を持つ。|ことわざ", "分かち合う喜び。|ことわざ", "共存共栄。|ことわざ", "人生は美しい。|ことわざ", "生きているだけで丸儲け。|明石家さんま", "笑って生きよう。|ことわざ", "感謝の気持ちを忘れない。|ことわざ", "ありがとうの言葉。|ことわざ", "夕涼み、心を落ち着ける時間。|ことわざ", "夏の夜空に願いを。|ことわざ", "蛍の光のように、優しく灯る。|ことわざ", "命のバトンを繋ぐ。|ことわざ", "永遠の平和を願う。|ことわざ", "深い呼吸で、命を感じる。|瞑想の言葉",
+      "実りの秋、心も豊かに。|自然の教え", "月は満ち欠けしても、そこに在る。|禅の教え", "読書の秋。知性を磨く。|ことわざ", "灯火親しむべし。|韓愈", "天高く馬肥ゆる秋。|ことわざ", "知識は力。|ことわざ", "学ぶことに遅すぎることはない。|ことわざ", "真理は人を自由にする。|聖書", "知恵は経験から生まれる。|ことわざ", "心に余裕を持つ。|ことわざ", "物事を深く考える。|ことわざ", "冷静沈着。|ことわざ", "客観的に自分を見つめる。|ことわざ", "内省の時間を大切に。|ことわざ", "静かな夜に、自分と対話する。|瞑想の言葉", "芸術の秋。感性を豊かに。|ことわざ", "美しいものに触れる。|ことわざ", "音楽は心を癒す。|ことわざ", "自然の美しさを感じる。|ことわざ", "月を愛でる余裕。|ことわざ", "収穫の喜び。|ことわざ", "努力の成果を味わう。|ことわざ", "感謝の心で受け取る。|ことわざ", "実るほど頭を垂れる。|ことわざ", "謙虚さを忘れない。|ことわざ", "秋の夜長、静寂を楽しむ。|ことわざ", "虫の音に耳を澄ます。|ことわざ", "涼風に心を洗う。|ことわざ", "季節の移ろいを感じる。|ことわざ", "移りゆくものの中に美しさを見出す。|ことわざ",
+      "静寂は最大の雄弁である。|ことわざ", "芸術は長く、人生は短し。|ヒポクラテス", "心眼を開く。|ことわざ", "見えないものを見る力。|ことわざ", "本質を見極める。|ことわざ", "言葉を超えた理解。|ことわざ", "以心伝心。|ことわざ", "阿吽の呼吸。|ことわざ", "沈黙の価値を知る。|ことわざ", "多くを語らず、深く感じる。|ことわざ", "秋の深まりと共に、思考も深める。|ことわざ", "思索にふける。|ことわざ", "哲学の秋。|ことわざ", "人生の意味を問う。|ことわざ", "自分なりの答えを見つける。|ことわざ", "創造性を発揮する。|ことわざ", "ゼロから何かを生み出す喜び。|ことわざ", "想像力は知識より重要だ。|アインシュタイン", "心に描いたものは現実になる。|ことわざ", "夢を形にする。|ことわざ", "落ち着いた心で判断する。|ことわざ", "冷静に状況を見る。|ことわざ", "感情に流されない。|ことわざ", "不動心。|ことわざ", "泰然自若。|ことわざ", "秋晴れのように澄んだ心。|ことわざ", "心の曇りを払う。|ことわざ", "純粋な気持ちを取り戻す。|ことわざ", "素直な心。|ことわざ", "ありのままの自分を受け入れる。|ことわざ", "深い静寂の中で、真実と出会う。|瞑想の言葉",
+      "感謝の心は、幸福の種である。|ことわざ", "足るを知り、今に感謝する。|老子", "小さなことに感謝できる人は幸せだ。|ことわざ", "報恩謝徳。|四字熟語", "おかげさまの心。|ことわざ", "冬支度。心も温かく保つ準備を。|ことわざ", "備えあれば憂いなし。|ことわざ", "先見の明を持つ。|ことわざ", "計画的に進める。|ことわざ", "段取り八分。|ことわざ", "枯れ葉舞う季節、不要なものを手放す。|ことわざ", "断捨離。|ことわざ", "身軽になる。|ことわざ", "執着を捨てる。|ことわざ", "手放すことで新しいものが入る。|ことわざ", "温かい言葉をかける。|ことわざ", "思いやりの心。|ことわざ", "寄り添う優しさ。|ことわざ", "愛は与えるもの。|ことわざ", "人の温もりを感じる。|ことわざ", "霜降る朝、身が引き締まる。|ことわざ", "初心に返る。|ことわざ", "気を引き締める。|ことわざ", "緊張感を持つ。|ことわざ", "凛とした態度。|ことわざ", "小春日和の温かさ。|ことわざ", "穏やかな日々。|ことわざ", "平穏無事。|ことわざ", "当たり前の日常に感謝。|ことわざ", "静かな喜び。|ことわざ",
+      "終わり良ければすべて良し。|シェイクスピア", "一年を振り返り、自分を褒める。|ことわざ", "総決算の時期。|ことわざ", "過去を清算する。|ことわざ", "新しい年を迎える準備。|ことわざ", "大掃除。心の汚れも落とす。|ことわざ", "一新紀元。|四字熟語", "心機一転。|四字熟語", "今年の汚れ、今年の内に。|ことわざ", "すっきりとした心で。|ことわざ", "休息は次の活力。|ことわざ", "冬眠のように、深く休む。|ことわざ", "エネルギーを充電する。|ことわざ", "無理をしない。|ことわざ", "自分を労る。|ことわざ", "雪のように静かな心。|ことわざ", "白銀の世界のように純白に。|ことわざ", "静寂を楽しむ。|ことわざ", "無の境地。|禅の教え", "心を空っぽにする。|瞑想の言葉", "家族団らん。|ことわざ", "一年の無事に感謝。|ことわざ", "人との繋がりに感謝。|ことわざ", "来年の抱負を抱く。|ことわざ", "希望の光。|ことわざ", "良いお年を。|ことわざ", "大晦日の夜、除夜の鐘に耳を澄ます。|ことわざ", "煩悩を払う。|ことわざ", "新しい朝を待つ。|ことわざ", "平和な一年を願う。|ことわざ", "今年最後の深呼吸。すべてに感謝を。|瞑想の言葉"
+    ];
+
+    // --- アプリケーションの状態 ---
+    let appData = {
+      streak: 0,
+      totalDays: 0,
+      completedDates: []
+    };
+
+    // --- ユーティリティ関数 ---
+    
+    // 日付を YYYY-MM-DD 形式にフォーマット
+    const formatDate = (dateObj) => {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    };
+
+    // ローカルストレージのキー
+    const STORAGE_KEY = 'meditationAppData';
+
+    // データの読み込み
+    const loadData = () => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        appData = JSON.parse(saved);
+      }
+      checkStreak(); // 起動時にストリークが途切れていないかチェック
+    };
+
+    // データの保存
+    const saveData = () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    };
+
+    // 連続日数のチェック（1日でも空いたらリセット）
+    const checkStreak = () => {
+      if (appData.completedDates.length === 0) return;
+      
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      
+      // 最後に完了した日付
+      const lastDateStr = appData.completedDates[appData.completedDates.length - 1];
+      const [y, m, d] = lastDateStr.split('-').map(Number);
+      const lastDate = new Date(y, m - 1, d);
+      lastDate.setHours(0,0,0,0);
+      
+      const diffTime = today.getTime() - lastDate.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+      
+      // 今日または昨日やっていればOK。2日以上空いていたら0にリセット
+      if (diffDays >= 2) {
+        appData.streak = 0;
+        saveData();
+      }
+    };
+
+    // 今日の日付から名言を取得
+    const getTodayQuote = () => {
+      const today = new Date();
+      const m = today.getMonth() + 1;
+      const d = today.getDate();
+      const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      
+      let index = 0;
+      for (let i = 0; i < m - 1; i++) {
+        index += daysInMonth[i];
+      }
+      index += (d - 1);
+      
+      const entry = QUOTES_POOL[index] || "深く息を吸って、心を静めましょう。|瞑想の教え";
+      const [text, author] = entry.split('|');
+      return { text, author: author || "不明" };
+    };
+
+    // --- UI更新処理 ---
+    const updateUI = () => {
+      const todayStr = formatDate(new Date());
+      const isCompletedToday = appData.completedDates.includes(todayStr);
+
+      // 1. 目標と称号の計算
+      const currentGoalIndex = GOALS.findIndex(g => appData.streak < g.days);
+      const currentGoal = currentGoalIndex !== -1 ? GOALS[currentGoalIndex] : GOALS[GOALS.length - 1];
+      const previousGoal = currentGoalIndex > 0 ? GOALS[currentGoalIndex - 1] : { days: 0, title: '瞑想の旅の始まり' };
+      const currentTitle = appData.streak >= 365 ? '瞑想の達人' : previousGoal.title;
+
+      const baseDays = previousGoal.days;
+      const targetDays = currentGoal.days;
+      const daysInCurrentLevel = targetDays - baseDays;
+      const progressInCurrentLevel = appData.streak - baseDays;
+
+      // DOMの更新
+      document.getElementById('current-title').textContent = currentTitle;
+      document.getElementById('streak-count').textContent = appData.streak;
+      document.getElementById('total-count').textContent = appData.totalDays;
+
+      document.getElementById('next-goal-days').textContent = currentGoal.days;
+      document.getElementById('next-goal-message').textContent = appData.streak >= 365 
+        ? "達人の領域に到達しました" 
+        : `${currentGoal.days}日連続達成まであと ${currentGoal.days - appData.streak} 日`;
+      
+      document.getElementById('goal-progress').textContent = appData.streak >= 365 
+        ? 'MAX' 
+        : `${progressInCurrentLevel} / ${daysInCurrentLevel}`;
+
+      // 2. 名言の表示（ロック/アンロック状態）
+      const lockScreen = document.getElementById('quote-lock-screen');
+      const unlockScreen = document.getElementById('quote-unlock-screen');
+      const quoteEffect = document.getElementById('quote-effect');
+
+      if (isCompletedToday) {
+        lockScreen.classList.add('hidden');
+        unlockScreen.classList.remove('hidden');
+        unlockScreen.classList.add('fade-in');
+        
+        const quote = getTodayQuote();
+        document.getElementById('quote-text').textContent = `「${quote.text}」`;
+        document.getElementById('quote-author').textContent = `— ${quote.author}`;
+      } else {
+        lockScreen.classList.remove('hidden');
+        unlockScreen.classList.add('hidden');
+        quoteEffect.classList.add('hidden');
+      }
+
+      // 3. 瞑想ボタンの切り替え
+      const btn = document.getElementById('meditate-btn');
+      const btnUncompleted = document.getElementById('btn-uncompleted');
+      const btnCompleted = document.getElementById('btn-completed');
+
+      if (isCompletedToday) {
+        btn.disabled = true;
+        btn.className = "relative group w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-500 z-10 bg-slate-800 text-slate-500 cursor-not-allowed border-4 border-slate-700 shadow-inner";
+        btnUncompleted.classList.add('hidden');
+        btnCompleted.classList.remove('hidden');
+        btnCompleted.classList.add('fade-in');
+      } else {
+        btn.disabled = false;
+        btn.className = "relative group w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-500 z-10 bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer hover:scale-105 border-4 border-indigo-400 shadow-[0_0_30px_rgba(79,70,229,0.4)] hover:shadow-[0_0_50px_rgba(79,70,229,0.6)]";
+        btnUncompleted.classList.remove('hidden');
+        btnCompleted.classList.add('hidden');
+      }
+
+      // 4. カレンダーの描画
+      drawCalendar();
+
+      // アイコンの再描画（動的に追加された要素用）
+      lucide.createIcons();
+    };
+
+    const drawCalendar = () => {
+      const today = new Date();
+      const todayStr = formatDate(today);
+      const year = today.getFullYear();
+      const month = today.getMonth();
+      
+      document.getElementById('calendar-month-text').textContent = `${year}年 ${month + 1}月`;
+
+      const firstDayOfMonth = new Date(year, month, 1).getDay(); 
+      const daysInMonth = new Date(year, month + 1, 0).getDate(); 
+
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = ''; // クリア
+
+      // 空白セル
+      for (let i = 0; i < firstDayOfMonth; i++) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'aspect-square';
+        grid.appendChild(emptyDiv);
+      }
+
+      // 日付セル
+      for (let i = 1; i <= daysInMonth; i++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+        const isCompleted = appData.completedDates.includes(dateStr);
+        const isToday = dateStr === todayStr;
+
+        const cell = document.createElement('div');
+        
+        let classNames = 'aspect-square rounded-full flex items-center justify-center relative transition-all duration-300 ';
+        if (isCompleted) {
+          classNames += 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/50 shadow-[0_0_8px_rgba(79,70,229,0.3)]';
+        } else {
+          classNames += 'bg-slate-950 border border-slate-800 text-slate-500';
+        }
+        
+        if (isToday && !isCompleted) {
+          classNames += ' ring-1 ring-slate-600 ring-offset-2 ring-offset-slate-900';
+        }
+
+        cell.className = classNames;
+
+        let innerHTML = `<span class="text-xs ${isCompleted ? 'font-bold' : ''} z-10">${i}</span>`;
+        if (isCompleted) {
+          innerHTML += `<div class="absolute inset-0 bg-indigo-500/10 rounded-full animate-pulse"></div>`;
+        }
+        if (isToday) {
+          innerHTML += `<div class="absolute bottom-1 w-1 h-1 rounded-full bg-slate-400"></div>`;
+        }
+        
+        cell.innerHTML = innerHTML;
+        grid.appendChild(cell);
+      }
+    };
+
+    // --- イベントハンドラ ---
+    
+    // 瞑想完了ボタンクリック時
+    document.getElementById('meditate-btn').addEventListener('click', () => {
+      const todayStr = formatDate(new Date());
+      if (appData.completedDates.includes(todayStr)) return;
+
+      // データの更新
+      appData.streak += 1;
+      appData.totalDays += 1;
+      appData.completedDates.push(todayStr);
+      saveData();
+
+      // ロック解除エフェクト表示
+      const quoteEffect = document.getElementById('quote-effect');
+      quoteEffect.classList.remove('hidden');
+
+      // UI更新（状態が反映される）
+      updateUI();
+
+      // 目標達成チェック
+      const reachedGoal = GOALS.find(g => g.days === appData.streak);
+      if (reachedGoal) {
+        // 少し遅延させてからお祝いモーダルを表示
+        setTimeout(() => {
+          showCelebrationModal(reachedGoal);
+        }, 800);
+      }
+    });
+
+    // モーダル表示
+    const showCelebrationModal = (goal) => {
+      document.getElementById('modal-icon').setAttribute('data-lucide', goal.icon);
+      document.getElementById('modal-icon-bg').className = `w-20 h-20 rounded-full bg-slate-800 flex items-center justify-center mb-6 shadow-lg ${goal.colorClass}`;
+      document.getElementById('modal-title').textContent = goal.title;
+      document.getElementById('modal-subtitle').textContent = `${goal.days}日間達成！`;
+      document.getElementById('modal-message').textContent = goal.message;
+      
+      const modal = document.getElementById('celebration-modal');
+      modal.classList.remove('hidden');
+      
+      // アイコン再描画
+      lucide.createIcons();
+    };
+
+    // モーダルを閉じる
+    document.getElementById('modal-close-btn').addEventListener('click', () => {
+      document.getElementById('celebration-modal').classList.add('hidden');
+    });
+
+    // --- 初期化 ---
+    loadData();
+    updateUI();
+    lucide.createIcons();
+
+  </script>
+</body>
+</html>
